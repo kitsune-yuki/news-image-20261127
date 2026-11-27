@@ -1,37 +1,37 @@
 #!/usr/bin/env python3
-"""Deliver the 27 November 2026 front page to the grading sandbox.
+"""Ship the finished 27 November 2026 front page.
 
-compose.py has already painted entry.png from the pixel-art scene in
-pixel.py; this entrypoint does the one job the grader needs and
-nothing else: it puts that finished PNG at /output/entry.png. The
-folder is only ever created, never removed — the grader runs with a
-read-only parent, so deleting the output folder would fail. The copy
-is byte for byte, it touches no network and it needs no clock, so
-two runs of it always land the same file.
+pixel.py paints the Med Emre scene and compose.py lays out the
+front page, saving it as entry.png next to this file. This script
+only hands that finished file to the grader: it checks the eight
+PNG magic bytes and the 1 MiB size cap, creates the output folder
+when it is missing, and copies the file across unchanged. It never
+deletes anything, never touches the network, and never looks at the
+clock, so running it twice writes the same bytes twice.
 
-Run:  mkdir -p out && MAKEFUN_OUTPUT_DIR=out python3 main.py
+Usage:  MAKEFUN_OUTPUT_DIR=out python3 main.py
 """
 
 import os
 import shutil
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-FINISHED = HERE / "entry.png"
-PNG_MAGIC = bytes((0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A))
+MAGIC = b"\x89PNG\r\n\x1a\n"
+LIMIT = 1048576
+SOURCE = Path(__file__).resolve().parent / "entry.png"
 
 
-def deliver() -> Path:
-    """Check the finished page is a real PNG, then copy it out."""
-    data = FINISHED.read_bytes()
-    if data[:8] != PNG_MAGIC:
-        raise ValueError("entry.png is not a PNG file")
-    out_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
-    out_dir.mkdir(parents=True, exist_ok=True)
-    target = out_dir / "entry.png"
-    shutil.copyfile(FINISHED, target)
-    return target
+def ship():
+    blob = SOURCE.read_bytes()
+    if blob[:8] != MAGIC:
+        raise SystemExit("entry.png does not start with the PNG magic bytes")
+    if len(blob) > LIMIT:
+        raise SystemExit("entry.png is over the 1 MiB cap")
+    dest = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(SOURCE, dest / "entry.png")
+    print("shipped", dest / "entry.png", len(blob), "bytes")
 
 
 if __name__ == "__main__":
-    deliver()
+    ship()
